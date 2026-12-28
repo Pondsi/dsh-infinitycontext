@@ -96,6 +96,7 @@ Granting access: when the model calls `memory_grant`, DSH shows an **approval ca
 | `autoConfidenceCap` | 0.85 | Confidence cap for automatic approval |
 | `embedding` | true | Enable the built-in embedder (off = lexical channels only) |
 | `modelDir` | bundled `assets/model` | Embedding model directory |
+| `forgetConfidence` | 0.85 | Confidence threshold for deleting a single record without approval |
 
 ## Known limitations
 
