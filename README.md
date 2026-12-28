@@ -36,7 +36,7 @@ Installing disables DSH's built-in `compaction-basic`, `tool-result-pruner` and 
 - **Derivation** — reads real conversation events (user, assistant, tool results) from the DSH session log. The session log is the source of truth; this plugin's database is a rebuildable projection.
 - **Recall** — unigram CJK index + trigram index + a **built-in vector channel** (bge-small-zh-v1.5 int8 ONNX on onnxruntime-web WASM, no native deps), fused with RRF into source-labelled cards; full content is fetched on demand by `seq` or `id`.
 - **Auto-injection** — a bounded briefing is injected into each step, with source labels and an explicit statement that it is not user speech.
-- **Tools** — `memory_recall`, `memory_retrieve`, `memory_grant` (request access to another session's private entries) and `world_search` (world model).
+- **Tools** — `memory_recall`, `memory_retrieve`, `world_search`, `memory_stats`, `memory_grant` (request access to another session's private entries) and `memory_forget` (deletion, approval required).
 - **Knowledge base** — entities, events, evidence anchors, lifecycle (observed → provisional → validated / deprecated).
 - **World model** — six-coordinate entities (spatial size / shape / position / region, all optional and non-exclusive), bi-temporal validity, valence with z-score anchoring, credibility quadruple, source and relations; plus first-class negations, grounded inferences (deduplicated per evidence set, confidence averaged), defeaters with AGM contraction traces, interval arithmetic, reference-frame similarity transforms (Umeyama 2D closed form), TransE association and coverage-weighted embeddings.
 - **Compaction takeover** — structured checkpoint summaries (decisions / todos / risks / key points), with extraction running before compaction.
@@ -86,7 +86,7 @@ Granting access: when the model calls `memory_grant`, DSH shows an **approval ca
 | Field | Default | Meaning |
 |---|---|---|
 | `contextPercent` | 80 | Context budget percentage (10–100) that **fully** controls the compaction trigger (DSH's default 65536 headroom is set to 0, otherwise small-window models would never compact); the retained-tail ratio is derived from it and the summary output cap is fixed at 4096 tokens |
-| `dataDir` | `~/.dsh-infinitycontext` | Database directory |
+| `dataDir` | `~/.dsh-infinitycontext/<profile>` | Database directory, **isolated per profile** |
 | `injectK` | 12 | Maximum injected cards per step |
 | `injectChars` | 1600 | Character budget for the injected block |
 | `hotMax` | 200 | Candidate cap for injection scoring |
