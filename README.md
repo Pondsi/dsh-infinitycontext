@@ -85,7 +85,7 @@ Granting access: when the model calls `memory_grant`, DSH shows an **approval ca
 
 | Field | Default | Meaning |
 |---|---|---|
-| `contextPercent` | 80 | Context budget percentage (10–100) that triggers compaction; the retained-tail ratio is derived from it so a low threshold still keeps recent context |
+| `contextPercent` | 80 | Context budget percentage (10–100) that **fully** controls the compaction trigger (DSH's default 65536 headroom is set to 0, otherwise small-window models would never compact); the retained-tail ratio is derived from it and the summary output cap is fixed at 4096 tokens |
 | `dataDir` | `~/.dsh-infinitycontext` | Database directory |
 | `injectK` | 12 | Maximum injected cards per step |
 | `injectChars` | 1600 | Character budget for the injected block |
