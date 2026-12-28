@@ -33,7 +33,7 @@ Installing disables DSH's built-in `compaction-basic`, `tool-result-pruner` and 
 
 ## What it does
 
-- **Derivation** — reads real conversation events (user, assistant, tool results) from the DSH session log. The session log is the source of truth; this plugin's database is a rebuildable projection.
+- **Derivation** — reads real conversation events (user, assistant, tool results) from the DSH session log. The session log is the source of truth for raw conversation, **but extracted knowledge and world-model entries exist only in this plugin's database** — there is currently **no rebuild or export path**, so losing the database loses them.
 - **Recall** — unigram CJK index + trigram index + a **built-in vector channel** (bge-small-zh-v1.5 int8 ONNX on onnxruntime-web WASM, no native deps), fused with RRF into source-labelled cards; full content is fetched on demand by `seq` or `id`.
 - **Auto-injection** — a bounded briefing is injected into each step, with source labels and an explicit statement that it is not user speech.
 - **Tools** — `memory_recall`, `memory_retrieve`, `world_search`, `memory_stats`, `memory_grant` (request access to another session's private entries) and `memory_forget` (deletion, approval required).
@@ -72,7 +72,7 @@ Approval is silent and automatic, but bounded:
 | No automatic widening | `private → shared` requires explicit authorisation; narrowing is automatic and traced |
 | Audit trail | Every automatic decision is written to an audit table |
 
-Granting access: when the model calls `memory_grant`, DSH shows an **approval card**. Only your approval on that card creates the grant; without it the tool reports no authorisation and the model must not claim one. Grants persist until removed.
+Granting access: when the model calls `memory_grant`, DSH shows an **approval card**. Only your approval on that card creates the grant; without it the tool reports no authorisation and the model must not claim one. Grants persist; there is currently **no revoke entry point** (removal requires editing the database directly).
 
 ## Extraction
 
@@ -107,6 +107,7 @@ Granting access: when the model calls `memory_grant`, DSH shows an **approval ca
 - **Extraction quality depends on the model.** Evidence anchors are checked mechanically; the model's own confidence is not treated as proof.
 - **Injected content enters the session log.** DSH requires model-visible content to be logged, so injections occupy context until compaction.
 - **DSH version is pinned exactly.** Other versions are not guaranteed to work.
+- **Some maths parts are not wired yet**: interval arithmetic, reference-frame transforms and Umeyama, z-score anchoring, log-odds pooling, and TransE training/association are implemented and unit-tested, but have **no runtime call site** today.
 
 ## License
 
