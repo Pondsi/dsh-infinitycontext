@@ -1,6 +1,6 @@
 {
   "name": "dsh-infinitycontext",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "DSH 记忆插件 · Long-term memory plugin for DeepSeek Harness — 跨会话记忆 / 知识库 / 世界模型 / 上下文压缩；本地优先，SQLite FTS5 + 向量检索，零原生依赖",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
@@ -19,6 +19,7 @@
   },
   "files": [
     "lib",
+    "assets",
     "cordis.patch.yml",
     "sponsors",
     "README.md",
@@ -37,5 +38,8 @@
     "@deepseek-ai/dsh-tools": "0.3.0-rc.4",
     "@deepseek-ai/dsh-user-approval": "0.3.0-rc.4",
     "@deepseek-ai/schemastery": "~3.20.1"
+  },
+  "dependencies": {
+    "onnxruntime-web": "1.21.0"
   }
 }

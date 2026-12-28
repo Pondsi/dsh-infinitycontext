@@ -34,11 +34,11 @@ Installing disables DSH's built-in `compaction-basic`, `tool-result-pruner` and 
 ## What it does
 
 - **Derivation** — reads real conversation events (user, assistant, tool results) from the DSH session log. The session log is the source of truth; this plugin's database is a rebuildable projection.
-- **Recall** — unigram CJK index + trigram index + vector channel, fused with RRF into source-labelled cards; full content is fetched on demand by `seq` or `id`.
+- **Recall** — unigram CJK index + trigram index + a **built-in vector channel** (bge-small-zh-v1.5 int8 ONNX on onnxruntime-web WASM, no native deps), fused with RRF into source-labelled cards; full content is fetched on demand by `seq` or `id`.
 - **Auto-injection** — a bounded briefing is injected into each step, with source labels and an explicit statement that it is not user speech.
-- **Tools** — `memory_recall` (search), `memory_retrieve` (full content) and `memory_grant` (request access to another session's private entries).
+- **Tools** — `memory_recall`, `memory_retrieve`, `memory_grant` (request access to another session's private entries) and `world_search` (world model).
 - **Knowledge base** — entities, events, evidence anchors, lifecycle (observed → provisional → validated / deprecated).
-- **World model** — entities, inferences, confidence, negations and defeaters; inferences must be grounded.
+- **World model** — six-coordinate entities (spatial size / shape / position / region, all optional and non-exclusive), bi-temporal validity, valence with z-score anchoring, credibility quadruple, source and relations; plus first-class negations, grounded inferences (deduplicated per evidence set, confidence averaged), defeaters with AGM contraction traces, interval arithmetic, reference-frame similarity transforms (Umeyama 2D closed form), TransE association and coverage-weighted embeddings.
 - **Compaction takeover** — structured checkpoint summaries (decisions / todos / risks / key points), with extraction running before compaction.
 
 ## Visibility
@@ -94,11 +94,13 @@ Granting access: when the model calls `memory_grant`, DSH shows an **approval ca
 | `extractMinChars` | 4000 | New-character threshold for idle extraction |
 | `extractMinIntervalMs` | 600000 | Minimum interval between extractions |
 | `autoConfidenceCap` | 0.85 | Confidence cap for automatic approval |
+| `embedding` | true | Enable the built-in embedder (off = lexical channels only) |
+| `modelDir` | bundled `assets/model` | Embedding model directory |
 
 ## Known limitations
 
 - **The database file is not encrypted.** `private` is read-time filtering, not encryption.
-- **The vector channel needs an external embedder.** No model ships with this package; without one only the two lexical channels run.
+- **The package is large**: the bundled int8 embedding model is about 24 MB, so the published package is roughly 40 MB. The model loads once (1–2 s); each embedding then takes about 16 ms.
 - **Very large corpora are not optimised.** HNSW kicks in at 5000 vectors; there is no sharding or binary quantisation beyond that.
 - **Hot/cold is candidate trimming only** (by recency and usage); there is no separate cold archive.
 - **Extraction quality depends on the model.** Evidence anchors are checked mechanically; the model's own confidence is not treated as proof.
