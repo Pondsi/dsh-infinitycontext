@@ -36,8 +36,14 @@ Installing disables DSH's built-in `compaction-basic`, `tool-result-pruner` and 
 - **Derivation** — reads real conversation events (user, assistant, tool results) from the DSH session log. The session log is the source of truth for raw conversation, **but extracted knowledge and world-model entries exist only in this plugin's database** — there is currently **no rebuild or export path**, so losing the database loses them.
 - **Recall** — unigram CJK index + trigram index + a **built-in vector channel** (bge-small-zh-v1.5 int8 ONNX on onnxruntime-web WASM, no native deps), fused with RRF into source-labelled cards; full content is fetched on demand by `seq` or `id`.
 - **Auto-injection** — a bounded briefing is injected into each step, with source labels and an explicit statement that it is not user speech.
-- **Tools** — `memory_recall`, `memory_retrieve`, `world_search`, `memory_stats`, `memory_grant` (request access to another session's private entries) and `memory_forget` (deletion, approval required).
+- **Tools (12)** — `memory_recall` (layered search), `memory_retrieve`, `world_search`, `world_associate` (TransE), `memory_stats`, `memory_grant` / `memory_revoke`, `memory_forget`, `memory_feedback`, `memory_archive` (with receipt), `memory_export` / `memory_import`.
 - **Knowledge base** — entities, events, evidence anchors, lifecycle (observed → provisional → validated / deprecated).
+- **Search order** — this session → already injected → summaries → extracted → raw history; only when every layer misses does the tool report `exhausted=true`.
+- **Procedural experience** — reusable how-to entries (task family + steps + basis) with the same lifecycle as knowledge.
+- **Archive + receipt** — full extraction, structured summary and a receipt recording what was actually committed.
+- **Feedback loop** — the model can report an item as useful/useless; negative feedback down-weights it in injection scoring.
+- **Automatic rebuild** — on corruption or lost derived entries the raw records are rebuilt from the DSH session log and re-extracted, with no manual step.
+- **Export / import** — full JSON backup and idempotent restore.
 - **World model** — six-coordinate entities (spatial size / shape / position / region, all optional and non-exclusive), bi-temporal validity, valence with z-score anchoring, credibility quadruple, source and relations; plus first-class negations, grounded inferences (deduplicated per evidence set, confidence averaged), defeaters with AGM contraction traces, interval arithmetic, reference-frame similarity transforms (Umeyama 2D closed form), TransE association and coverage-weighted embeddings.
 - **Compaction takeover** — structured checkpoint summaries (decisions / todos / risks / key points), with extraction running before compaction.
 
@@ -107,7 +113,7 @@ Granting access: when the model calls `memory_grant`, DSH shows an **approval ca
 - **Extraction quality depends on the model.** Evidence anchors are checked mechanically; the model's own confidence is not treated as proof.
 - **Injected content enters the session log.** DSH requires model-visible content to be logged, so injections occupy context until compaction.
 - **DSH version is pinned exactly.** Other versions are not guaranteed to work.
-- **Some maths parts are not wired yet**: interval arithmetic, reference-frame transforms and Umeyama, z-score anchoring, log-odds pooling, and TransE training/association are implemented and unit-tested, but have **no runtime call site** today.
+- **Two maths parts are still not wired**: interval arithmetic and reference-frame transforms with Umeyama — they need multi-observation aggregation and a frame model, which are new features rather than wiring. TransE association is exposed as `world_associate` but needs trained relation vectors first.
 
 ## License
 

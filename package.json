@@ -1,6 +1,6 @@
 {
   "name": "dsh-infinitycontext",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "DSH 记忆插件 · Long-term memory plugin for DeepSeek Harness — 跨会话记忆 / 知识库 / 世界模型 / 上下文压缩；本地优先，SQLite FTS5 + 向量检索，零原生依赖",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
