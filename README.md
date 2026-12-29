@@ -33,19 +33,20 @@ Installing disables DSH's built-in `compaction-basic`, `tool-result-pruner` and 
 
 ## What it does
 
-- **Derivation** — reads real conversation events (user, assistant, tool results) from the DSH session log. The session log is the source of truth for raw conversation, **but extracted knowledge and world-model entries exist only in this plugin's database** — there is currently **no rebuild or export path**, so losing the database loses them.
+- **Derivation** — reads real conversation events (user, assistant, tool results) from the DSH session log. The session log is the source of truth for raw conversation, **but extracted knowledge, world-model entries and procedural experience exist only in this plugin's database** — they are rebuilt from the session log on demand (see *Automatic rebuild*) and can be backed up with `memory_export`.
 - **Recall** — unigram CJK index + trigram index + a **built-in vector channel** (bge-small-zh-v1.5 int8 ONNX on onnxruntime-web WASM, no native deps), fused with RRF into source-labelled cards; full content is fetched on demand by `seq` or `id`.
 - **Auto-injection** — a bounded briefing is injected into each step, with source labels and an explicit statement that it is not user speech.
 - **Tools (12)** — `memory_recall` (layered search), `memory_retrieve`, `world_search`, `world_associate` (TransE), `memory_stats`, `memory_grant` / `memory_revoke`, `memory_forget`, `memory_feedback`, `memory_archive` (with receipt), `memory_export` / `memory_import`.
 - **Knowledge base** — entities, events, evidence anchors, lifecycle (observed → provisional → validated / deprecated).
-- **Search order** — this session → already injected → summaries → extracted → raw history; only when every layer misses does the tool report `exhausted=true`.
+- **Search order** — this session → already injected → summaries → extracted → raw history; only when every layer misses does the tool report `exhausted=true`. The message that carries the query verbatim is excluded, and a single-term lexical match does not count as a hit, so "definitely nothing" is a reachable answer.
 - **Procedural experience** — reusable how-to entries (task family + steps + basis) with the same lifecycle as knowledge.
-- **Archive + receipt** — full extraction, structured summary and a receipt recording what was actually committed.
+- **Archive + receipt** — full extraction, structured summary and a receipt recording what was actually committed; only the current session or a real session in the same workspace can be archived.
 - **Feedback loop** — the model can report an item as useful/useless; negative feedback down-weights it in injection scoring.
-- **Automatic rebuild** — on corruption or lost derived entries the raw records are rebuilt from the DSH session log and re-extracted, with no manual step.
-- **Export / import** — full JSON backup and idempotent restore.
-- **World model** — six-coordinate entities (spatial size / shape / position / region, all optional and non-exclusive), bi-temporal validity, valence with z-score anchoring, credibility quadruple, source and relations; plus first-class negations, grounded inferences (deduplicated per evidence set, confidence averaged), defeaters with AGM contraction traces, interval arithmetic, reference-frame similarity transforms (Umeyama 2D closed form), TransE association and coverage-weighted embeddings.
-- **Compaction takeover** — structured checkpoint summaries (decisions / todos / risks / key points), with extraction running before compaction.
+- **Automatic rebuild** — a database that cannot be opened is moved aside and replaced, all raw conversation is replayed from the DSH session log, and lost derived entries are re-extracted per session. The rebuild resumes after an interruption (finished sessions are not redone) and covers the newest 20 sessions; rebuilt records get their vectors backfilled in bounded batches while idle.
+- **Export / import** — full JSON backup and idempotent restore (`data` may be an object or a JSON string).
+- **Hidden directives** — two AI-written instruction files (`quanjujiyi.md` global, `xiangmujiyi.md` per project) injected every step; see [中文文档](./说明.md).
+- **World model** — six-coordinate entities (spatial size / shape / position / region, all optional and non-exclusive), bi-temporal validity, valence with z-score anchoring, credibility quadruple, source and relations; plus first-class negations, grounded inferences (deduplicated per evidence set, confidence averaged), defeaters with AGM contraction traces, interval arithmetic, reference-frame similarity transforms (Umeyama 2D closed form), TransE association (relation vectors are trained automatically after extraction) and coverage-weighted embeddings.
+- **Compaction takeover** — structured checkpoint summaries (decisions / todos / risks / key points); extraction runs right after a compaction actually happens.
 
 ## Visibility
 
@@ -78,14 +79,15 @@ Approval is silent and automatic, but bounded:
 | No automatic widening | `private → shared` requires explicit authorisation; narrowing is automatic and traced |
 | Audit trail | Every automatic decision is written to an audit table |
 
-Granting access: when the model calls `memory_grant`, DSH shows an **approval card**. Only your approval on that card creates the grant; without it the tool reports no authorisation and the model must not claim one. Grants persist; there is currently **no revoke entry point** (removal requires editing the database directly).
+Granting access: when the model calls `memory_grant`, DSH shows an **approval card**. Only your approval on that card creates the grant; without it the tool reports no authorisation and the model must not claim one. Grants persist until revoked with **`memory_revoke`**, which narrows access and needs no approval card; after revocation the private entries are immediately invisible again.
 
 ## Extraction
 
-- Mandatory before compaction when context is short.
+- Runs right after a compaction actually happens (the raw conversation is already in this plugin's own database, so compaction cannot lose it).
 - Also runs when idle, but only with new content and only past the volume and interval thresholds.
 - Each session tracks `lastExtractedSeq` / `lastExtractedAt` / `count` / `lastChars`, so it never re-runs without new content.
 - Extraction uses the model DSH is currently using, in a call separate from the current request.
+- It also writes durable directives the model judges necessary, embeds the derived entries, and trains relation vectors for TransE.
 
 ## Configuration
 
@@ -108,12 +110,15 @@ Granting access: when the model calls `memory_grant`, DSH shows an **approval ca
 
 - **The database file is not encrypted.** `private` is read-time filtering, not encryption.
 - **The package is large**: the bundled int8 embedding model is about 24 MB, so the published package is roughly 40 MB. The model loads once (1–2 s); each embedding then takes about 16 ms.
-- **Very large corpora are not optimised.** HNSW kicks in at 5000 vectors; there is no sharding or binary quantisation beyond that.
+- **The vector channel is a brute-force scan** over the **newest 20000** vectors (newest first); older records are only reachable through the two lexical channels. A HNSW module ships in the source tree but is **not wired**, so do not expect approximate-nearest-neighbour behaviour.
+- **Relevance has a floor**: lexical hits that match only one query term are dropped, and vector hits must reach cosine 0.6. Very unusual phrasing may therefore be missed.
 - **Hot/cold is candidate trimming only** (by recency and usage); there is no separate cold archive.
 - **Extraction quality depends on the model.** Evidence anchors are checked mechanically; the model's own confidence is not treated as proof.
+- **Rebuild has limits**: derived re-extraction covers the newest 20 sessions, and a full rebuild only restores what the DSH session log contains — imported data must be backed up with `memory_export` or it cannot be recovered.
 - **Injected content enters the session log.** DSH requires model-visible content to be logged, so injections occupy context until compaction.
+- **Workspace matching is a path-string comparison** (only leading/trailing whitespace and trailing separators are normalised), so a different drive-letter case on Windows counts as a different workspace.
 - **DSH version is pinned exactly.** Other versions are not guaranteed to work.
-- **Two maths parts are still not wired**: interval arithmetic and reference-frame transforms with Umeyama — they need multi-observation aggregation and a frame model, which are new features rather than wiring. TransE association is exposed as `world_associate` but needs trained relation vectors first.
+- **Two maths parts are still not wired**: interval arithmetic and reference-frame transforms with Umeyama — they need multi-observation aggregation and a frame model, which are new features rather than wiring. TransE association (`world_associate`) trains relation vectors automatically after extraction and honestly reports when a relation has no trained vector.
 
 ## License
 
